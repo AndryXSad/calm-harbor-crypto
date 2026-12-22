@@ -29,8 +29,11 @@ from datetime import datetime, timezone
 
 API = os.environ.get("PREDICTED_API_URL", "https://api.predicted.gg")
 WEIGHTS = {"BTC-USD": 0.06, "ETH-USD": 0.04, "SOL-USD": 0.03}
+# Below-trend floor weights: stay mostly in cash but keep a small
+# live footprint so the race min-fills gate is met in downtrends.
+FLOOR_WEIGHTS = {"BTC-USD": 0.02, "ETH-USD": 0.015, "SOL-USD": 0.01}
 COINBASE = {"BTC-USD": "BTC-USD", "ETH-USD": "ETH-USD", "SOL-USD": "SOL-USD"}
-CHUNK_FRAC = 0.01
+CHUNK_FRAC = 0.004
 MIN_TRADE_USD = 25.0
 # Hard cap on gross exposure across the basket, whatever the signals say.
 MAX_GROSS_FRAC = 0.13
@@ -95,7 +98,7 @@ def tick(key, commit8, state, state_path):
             continue
         price = closes[-1]
         trend_up = price > ema(closes, 20)
-        target_usd = equity * weight if trend_up else 0.0
+        target_usd = equity * (weight if trend_up else FLOOR_WEIGHTS[symbol])
         current_usd = positions.get(symbol, 0.0) * price
         delta = target_usd - current_usd
         if abs(delta) < MIN_TRADE_USD:
